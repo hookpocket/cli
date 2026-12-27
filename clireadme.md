@@ -1,8 +1,10 @@
 # HookPocket CLI
 
-**Publication is pending.** The approved package name is `hookpocket`, version `0.1.0`, under the MIT licence. The planned npm tag is `latest`. Approval covers package preparation only. No version or placeholder has been published by this project during preparation.
+We published [hookpocket@0.1.0](https://www.npmjs.com/package/hookpocket/v/0.1.0) under MIT on 27 December 2026. We used the latest tag. The [source commit](https://github.com/hookpocket/cli/commit/5142ca4084fd0be3d0d0bebe51abf8badb9c8722) passed the bootstrap workflow. We compared the downloaded archive with the workflow digest, staged it locally and approved it on npm with 2FA.
 
-The owner reported a 404 from the npm registry. That did not reserve the name. The server is live at https://hookpocket.com and still restricts sign-in to the configured tester.
+Use Node.js 22.14 or later. Install with `npm install -g hookpocket` or try `npx hookpocket@0.1.0 --help`. See the [quick start](README.md) for login, forwarding and logout.
+
+The first release used GitHub variables NPM_PACKAGE and NPM_LICENSE. We enabled PR checks and branch protection. We installed the public package globally and verified the version and help commands. The finish run checked the published archive and created the [GitHub release](https://github.com/hookpocket/cli/releases/tag/cli-v0.1.0). After the first release, we connected npm to the GitHub Actions workflow cli-release.yml. We enabled direct publishing and set NPM_AUTO_PUBLISH to true. The first merged version bump will test this connection.
 
 ## Try the archive before publishing
 
@@ -32,7 +34,7 @@ The verifier installs the archive outside this repository. It also installs it g
 
 - The offline checks use a temporary home folder, random test tokens, simulated API replies and streams in memory. They check help, version, login, invalid tokens, listing, reconnect, binary forwarding, a stopped local app, revoked access and logout.
 - The network check starts local HTTP and WebSocket servers. It disconnects the client, checks reconnect and forwarding, stops the target and then the API, and checks error handling. It never uses a live account. GitHub Actions requires this check.
-- `.github/workflows/cli-check.yml` builds one archive on Linux. It tests that archive on Linux with Node 22.14, 24 and 26 and on macOS and Windows with Node 24. These runner checks are pending until a workflow passes. Local checks ran on macOS with Node 22.22.3. The local sandbox denied opening a TCP listener, so real loopback remains unverified here.
+- `.github/workflows/cli-check.yml` builds one archive on Linux. It tests that archive on Linux with Node 22.14, 24 and 26 and on macOS and Windows with Node 24. The first bootstrap run passed these checks. Local checks ran on macOS with Node 22.22.3. The local sandbox denied opening a TCP listener, so real loopback remains unverified here.
 - A real sign-in, hidden prompt, operating system file permissions, TLS and a deployed WebSocket still need a manual check. Use a disposable inbox and CLI token. Never paste tokens in a command, release note, screenshot or chat.
 
 ### Check the deployed app
@@ -57,7 +59,7 @@ The default API is https://hookpocket.com. Developers can use `export HOOKPOCKET
 1. Sign in to [npm](https://www.npmjs.com/login) or [create an account](https://www.npmjs.com/signup). Complete the email verification. Under your profile choose Account → Two-Factor Authentication → Enable 2FA. Register a security key or passkey and store recovery codes privately. See [npm account security](https://docs.npmjs.com/configuring-two-factor-authentication/).
 2. We chose the unscoped name `hookpocket`. You do not need an npm organisation for it. The GitHub organisation does not reserve any npm name.
 3. Check `npm view hookpocket name version maintainers --registry=https://registry.npmjs.org/` again before release. If a package exists, check `npm owner ls hookpocket`. Stop if ownership is unclear or the registry is unreachable.
-4. We updated packages/cli/package.json, packages/cli/LICENSE and the lockfile for the approved identity. The dashboard will keep its source-install instructions until the first stable publication is verified. The release notes are in docs/cli-0.1.0.md.
+4. We updated packages/cli/package.json, packages/cli/LICENSE and the lockfile for the approved identity. The server repository controls the dashboard installation instructions. The release notes are in docs/cli-0.1.0.md.
 5. In [GitHub Actions variables](https://github.com/hookpocket/cli/settings/variables/actions), set `NPM_PACKAGE` to `hookpocket` and `NPM_LICENSE` to `MIT`. Both are public metadata. No NPM_TOKEN or GitHub environment is needed. The backend workflow uses its own credentials.
 6. **Needs confirmation** Check the repository visibility and the organisation plan in GitHub organisation settings under Billing. With the appropriate access you can also run `gh repo view hookpocket/cli --json visibility` and `gh api orgs/hookpocket --jq .plan.name`. A missing plan value is inconclusive. [GitHub environment reviewers](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) depend on visibility and plan. We use a deliberate manual release and npm approval. Restrict write access to trusted maintainers. Review changes to the workflow files. Allow the release jobs to create tags and GitHub releases within repository rules.
 7. Merge the reviewed changes into main. PRs run checks only. A merge here cannot deploy the server or publish the CLI. Keep main at the approved commit until the release is finished.
@@ -98,7 +100,7 @@ Save the publisher. Restrict traditional token publishing under Publishing acces
 
 ## Enable releases on merge
 
-Leave NPM_AUTO_PUBLISH unset during the first release. Use bootstrap and finish as described above. After verifying the first stable version, record the npm link, version and commit here. Set published to true in scripts/cloudflare/cli-package.json in the separate server repository through a PR.
+Leave NPM_AUTO_PUBLISH unset during the first release. Use bootstrap and finish as described above. Set published to true in scripts/cloudflare/cli-package.json in the separate server repository through a PR.
 
 1. In GitHub Settings → Rules → Rulesets, protect main. Require a pull request and passing checks. Select the validation and archive checks and every install matrix job after they have run. Avoid bypasses. If you work alone, you can require a PR with zero additional reviewers. Protect the server branch separately.
 2. In npm, edit the trusted publisher above and allow direct publishing with npm publish. Merging a version bump will authorise a public release. Review changes to workflows and release scripts carefully.
