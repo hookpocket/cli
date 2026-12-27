@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env*
+.npmrc
+*.tgz
+*.pem
+*.key
+*.sqlite*
+.DS_Store

@@ -1,0 +1,114 @@
+name: Deploy HookPocket CLI
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Bootstrap a new name, stage an existing package, or finish after npm approval
+        type: choice
+        options: [bootstrap, stage, finish]
+        required: true
+      confirmation:
+        description: Exact approved package name and version (name@version)
+        required: true
+        type: string
+      commit:
+        description: Full 40-character SHA of the reviewed main commit
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: hookpocket-cli-release
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'hookpocket/cli' && github.ref == 'refs/heads/main' && inputs.commit == github.sha
+    uses: ./.github/workflows/check.yml
+  package:
+    needs: check
+    uses: ./.github/workflows/cli-check.yml
+  verify:
+    needs: package
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+      tag: ${{ steps.verify.outputs.tag }}
+      integrity: ${{ steps.verify.outputs.integrity }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cli-archive
+      - id: verify
+        run: node scripts/npm/check-release.mjs
+        env:
+          MODE: ${{ inputs.mode }}
+          CONFIRM: ${{ inputs.confirmation }}
+          COMMIT: ${{ inputs.commit }}
+          NPM_PACKAGE: ${{ vars.NPM_PACKAGE }}
+          NPM_LICENSE: ${{ vars.NPM_LICENSE }}
+  reserve:
+    if: inputs.mode != 'finish'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Reserve the reviewed source tag once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/cli-v$VERSION" -f sha="$GITHUB_SHA" --silent
+  stage:
+    if: inputs.mode == 'stage' && github.run_attempt == '1'
+    needs: [verify, reserve]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cli-archive
+      - run: npm install --global npm@11.21.3 --ignore-scripts
+      - name: Stage the verified tarball for npm approval
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          INTEGRITY: ${{ needs.verify.outputs.integrity }}
+        run: |
+          test "sha512-$(openssl dgst -sha512 -binary release.tgz | openssl base64 -A)" = "$INTEGRITY"
+          npm stage publish ./release.tgz --registry=https://registry.npmjs.org/ --access public --tag "$TAG" --ignore-scripts
+  release:
+    if: inputs.mode == 'finish'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Link the published archive to its source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          INTEGRITY: ${{ needs.verify.outputs.integrity }}
+          PACKAGE: ${{ vars.NPM_PACKAGE }}
+        run: |
+          ref="cli-v$VERSION"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$ref" --jq .object.sha)" = "$GITHUB_SHA"
+          flags=()
+          if [ "$TAG" = next ]; then flags+=(--prerelease); fi
+          notes="docs/cli-$VERSION.md"
+          printf '\nhttps://www.npmjs.com/package/%s/v/%s\n\nSource %s\n\n%s\n' "$PACKAGE" "$VERSION" "$GITHUB_SHA" "$INTEGRITY" >> "$notes"
+          gh release create "$ref" --verify-tag --title "HookPocket CLI $VERSION" --notes-file "$notes" "${flags[@]}"

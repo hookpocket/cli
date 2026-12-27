@@ -1,0 +1,32 @@
+{
+  "private": false,
+  "name": "hookpocket",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "hookpocket": "dist/index.cjs"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "files": [
+    "dist/index.cjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "description": "Receive webhooks in HookPocket and forward them to a local development server.",
+  "homepage": "https://hookpocket.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hookpocket/cli.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "bugs": {
+    "url": "https://github.com/hookpocket/cli/issues"
+  }
+}
