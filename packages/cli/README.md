@@ -4,7 +4,7 @@ Forward webhooks from [HookPocket](https://hookpocket.com) to your app and inspe
 
 ## Install
 
-The first npm release is pending. Once it’s available, use Node.js 22.14 or later and run the following command.
+Install [HookPocket from npm](https://www.npmjs.com/package/hookpocket) with Node.js 22.14 or later.
 
 ```sh
 npm install -g hookpocket
