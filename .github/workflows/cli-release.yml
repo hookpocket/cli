@@ -1,5 +1,8 @@
 name: Deploy HookPocket CLI
 on:
+  push:
+    branches: [main]
+    paths: [packages/cli/package.json]
   workflow_dispatch:
     inputs:
       mode:
@@ -21,14 +24,42 @@ concurrency:
   group: hookpocket-cli-release
   cancel-in-progress: false
 jobs:
+  plan:
+    if: >-
+      github.repository == 'hookpocket/cli' && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && vars.NPM_AUTO_PUBLISH == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.commit == github.sha))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      confirmation: ${{ steps.plan.outputs.confirmation }}
+      mode: ${{ steps.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        run: node scripts/npm/plan-release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          MODE: ${{ inputs.mode }}
+          CONFIRM: ${{ inputs.confirmation }}
+          COMMIT: ${{ inputs.commit }}
+          NPM_PACKAGE: ${{ vars.NPM_PACKAGE }}
+          NPM_LICENSE: ${{ vars.NPM_LICENSE }}
   check:
-    if: github.repository == 'hookpocket/cli' && github.ref == 'refs/heads/main' && inputs.commit == github.sha
+    needs: plan
+    if: needs.plan.outputs.confirmation != ''
     uses: ./.github/workflows/check.yml
   package:
     needs: check
     uses: ./.github/workflows/cli-check.yml
   verify:
-    needs: package
+    needs: [plan, package]
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.verify.outputs.version }}
@@ -47,9 +78,9 @@ jobs:
       - id: verify
         run: node scripts/npm/check-release.mjs
         env:
-          MODE: ${{ inputs.mode }}
-          CONFIRM: ${{ inputs.confirmation }}
-          COMMIT: ${{ inputs.commit }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          CONFIRM: ${{ needs.plan.outputs.confirmation }}
+          COMMIT: ${{ github.sha }}
           NPM_PACKAGE: ${{ vars.NPM_PACKAGE }}
           NPM_LICENSE: ${{ vars.NPM_LICENSE }}
   reserve:
@@ -65,9 +96,9 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/cli-v$VERSION" -f sha="$GITHUB_SHA" --silent
-  stage:
-    if: inputs.mode == 'stage' && github.run_attempt == '1'
-    needs: [verify, reserve]
+  publish:
+    if: needs.plan.outputs.mode == 'stage' && github.run_attempt == '1'
+    needs: [plan, verify, reserve]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -80,16 +111,20 @@ jobs:
         with:
           name: cli-archive
       - run: npm install --global npm@11.21.3 --ignore-scripts
-      - name: Stage the verified tarball for npm approval
+      - name: Submit the verified tarball to npm
         env:
           TAG: ${{ needs.verify.outputs.tag }}
           INTEGRITY: ${{ needs.verify.outputs.integrity }}
         run: |
           test "sha512-$(openssl dgst -sha512 -binary release.tgz | openssl base64 -A)" = "$INTEGRITY"
-          npm stage publish ./release.tgz --registry=https://registry.npmjs.org/ --access public --tag "$TAG" --ignore-scripts
+          command=(stage publish)
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then command=(publish); fi
+          npm "${command[@]}" ./release.tgz --registry=https://registry.npmjs.org/ --access public --tag "$TAG" --ignore-scripts
   release:
-    if: inputs.mode == 'finish'
-    needs: verify
+    needs: [verify, publish]
+    if: >-
+      always() && !cancelled() && needs.verify.result == 'success' &&
+      (inputs.mode == 'finish' || (github.event_name == 'push' && needs.publish.result == 'success'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -97,6 +132,22 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Verify the public archive and npm tag
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          PACKAGE: ${{ vars.NPM_PACKAGE }}
+          INTEGRITY: ${{ needs.verify.outputs.integrity }}
+        run: |
+          for attempt in {1..6}; do
+            if node --input-type=module -e "
+              import { verifyRegistry } from './scripts/npm/release-policy.mjs'
+              const { PACKAGE: name, VERSION: version, TAG: tag, INTEGRITY } = process.env
+              await verifyRegistry({ name, version, tag }, 'finish', INTEGRITY)
+            "; then exit 0; fi
+            sleep 10
+          done
+          exit 1
       - name: Link the published archive to its source
         env:
           GH_TOKEN: ${{ github.token }}

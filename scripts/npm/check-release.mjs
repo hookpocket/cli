@@ -25,6 +25,8 @@ appendFileSync(
     'Source ' + process.env.GITHUB_SHA,
     'npm tag ' + target.tag,
     'Archive ' + integrity,
-    'Verify the staged tarball before approving on npm. Finish the release only after publication.',
+    process.env.GITHUB_EVENT_NAME === 'push'
+      ? 'Automatic release. Check the publish and GitHub release jobs.'
+      : 'Follow the manual release instructions in clireadme.md.',
   ].join('\n\n'),
 )

@@ -92,17 +92,26 @@ On npm open the package → Settings → Trusted Publisher → GitHub Actions. G
 | Repository | cli |
 | Workflow filename | cli-release.yml |
 | Environment name | Leave blank |
-| Allowed actions | Stage only. Leave direct publish and dist-tag management off. |
+| Allowed actions | Start with stage only. Enable direct publish after the first release when ready for automatic releases. Leave dist-tag management off. |
 
-Save the publisher. Restrict traditional token publishing under Publishing access once trust works. See [npm trusted publishers](https://docs.npmjs.com/trusted-publishers/). Only the stage job requests an identity token. It receives the checked archive and verifies its digest without checking out project code. Separate jobs reserve a tag and create the GitHub release. A GitHub tag points to one source commit. An npm tag such as latest tells npm which version to install.
+Save the publisher. Restrict traditional token publishing under Publishing access once trust works. See [npm trusted publishers](https://docs.npmjs.com/trusted-publishers/). Only the publish job requests an identity token. It receives the checked archive and verifies its digest without checking out project code. Separate jobs reserve a tag and create the GitHub release. A GitHub tag points to one source commit. An npm tag such as latest tells npm which version to install.
+
+## Enable releases on merge
+
+Leave NPM_AUTO_PUBLISH unset during the first release. Use bootstrap and finish as described above. After verifying the first stable version, record the npm link, version and commit here. Set published to true in scripts/cloudflare/cli-package.json in the separate server repository through a PR.
+
+1. In GitHub Settings → Rules → Rulesets, protect main. Require a pull request and passing checks. Select the validation and archive checks and every install matrix job after they have run. Avoid bypasses. If you work alone, you can require a PR with zero additional reviewers. Protect the server branch separately.
+2. In npm, edit the trusted publisher above and allow direct publishing with npm publish. Merging a version bump will authorise a public release. Review changes to workflows and release scripts carefully.
+3. In the CLI repository under Settings → Secrets and variables → Actions → Variables, set NPM_AUTO_PUBLISH to true. Remove it to pause automatic releases.
 
 ## Each later release
 
-1. Bump the version in packages/cli/package.json and refresh the lockfile. Increment the patch for fixes, minor for compatible additions or major for breaking changes. A prerelease can look like 0.2.0-beta.1. Add docs/cli-VERSION.md and merge after checks. Review the exact name, version, notes and commit.
-2. After approval, run **Deploy HookPocket CLI** on main with mode **stage**, confirmation `hookpocket@VERSION` and the full main commit. The workflow uses next for prereleases and latest for stable releases. It checks the registry, reserves a unique source tag, checks the archive and submits it for npm approval. Every run uses one shared concurrency group.
-3. Check the staged package and approve it on npm with 2FA as above. Until then the new version is unavailable to users.
-4. Run the workflow again with mode **finish** and the same confirmation and commit. It checks the published integrity, npm tag and source tag before creating the GitHub release. It never publishes again. Verify `npm view hookpocket@VERSION dist.integrity` and `npx --yes hookpocket@VERSION --version`. Compare the result with the run summary.
-5. After the first successful stable release, record the real npm link, name, version, commit, install commands and completed setup in this file. Set published to true in scripts/cloudflare/cli-package.json in the separate server repository. Merge this change so Docs can offer the verified package.
+1. Create a branch from main. Make the change and add tests. For a release, bump the version in packages/cli/package.json, run `npm install --package-lock-only --ignore-scripts` and add docs/cli-VERSION.md. For example, use docs/cli-0.1.1.md for version 0.1.1.
+2. Open a PR and check the version, notes and test results. PR checks build and test the archive without publishing. Merge into main when ready. An unchanged version skips publication. Release one version at a time.
+3. Deploy HookPocket CLI checks the merged commit, runs the checks again, verifies npm availability and reserves the source tag. It publishes the tested archive to latest for stable versions or next for prereleases. It checks the public digest and npm tag before creating the GitHub release.
+4. Check `npm view hookpocket@VERSION dist.integrity` and `npx --yes hookpocket@VERSION --version`. Compare the digest with the run summary.
+
+For manual releases, disable automatic publishing before merging. Run stage with the exact package, version and main commit. Approve the staged package on npm and run finish with the same inputs. Never use stage to retry a version that has already been uploaded.
 
 ### Users and updates after publication
 
