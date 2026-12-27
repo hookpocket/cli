@@ -14,7 +14,7 @@ For a one-off command, use `npx hookpocket --help`.
 
 ## Sign in
 
-In the HookPocket dashboard, open **Settings**, select your inbox and create a CLI token under **Local forwarding**.
+In the HookPocket dashboard, open **Account → CLI tokens** and create a token. You can use this login for any inbox on your plan.
 
 ```sh
 hookpocket login
@@ -38,7 +38,7 @@ hookpocket connect --inbox INBOX_ID --to LOCAL_SERVER_WEBHOOK_ENDPOINT
 
 Keep the terminal open. Send a test webhook to the receiving URL shown in **Requests**. Open the request in the dashboard to see how your app responded.
 
-Press **Ctrl+C** to stop forwarding. To sign out, run `hookpocket logout`.
+Only one CLI can forward each inbox. Press **Ctrl+C** to stop forwarding before connecting from another device. To sign out, run `hookpocket logout`.
 
 ## Help
 

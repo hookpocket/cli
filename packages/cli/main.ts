@@ -13,7 +13,9 @@ async function main() {
   const api = apiAddress()
   if (command.name === 'logout') {
     await forgetToken(api)
-    console.log('Local token removed. Revoke it in Settings and unset any environment token.')
+    console.log(
+      'Local token removed. Revoke it in Account → CLI tokens and unset any environment token.',
+    )
     return
   }
   const token = await readToken(api, command)

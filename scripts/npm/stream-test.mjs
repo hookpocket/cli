@@ -13,7 +13,13 @@ const local = http.createServer(async (req, res) => {
   res.writeHead(201).end('ok')
 })
 const api = http.createServer()
-const sockets = new WebSocketServer({ server: api })
+const sockets = new WebSocketServer({
+  server: api,
+  verifyClient(_info, accept) {
+    if (process.env.TEST_OCCUPIED === '1') accept(false, 409, 'Inbox occupied')
+    else accept(true)
+  },
+})
 let opened = 0
 let offline = false
 function pair(server) {

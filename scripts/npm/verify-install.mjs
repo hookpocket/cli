@@ -105,7 +105,7 @@ export function verifyInstall(directory, manifest) {
   return binary
 }
 
-export function verifyStreams(binary, directory) {
+function runStreamClient(binary, directory, occupied) {
   const options = sandbox(directory)
   const inbox = randomUUID()
   const result = spawnSync(
@@ -127,12 +127,21 @@ export function verifyStreams(binary, directory) {
         HOOKPOCKET_API: 'http://127.0.0.1:8787',
         HOOKPOCKET_TOKEN: randomUUID(),
         TEST_INBOX: inbox,
+        TEST_OCCUPIED: occupied ? '1' : '0',
       },
       encoding: 'utf8',
       timeout: 12000,
     },
   )
   assert.equal(result.status, 1)
+  return result
+}
+
+export function verifyStreams(binary, directory) {
+  const conflict = runStreamClient(binary, directory, true)
+  assert.match(conflict.stderr, /active CLI connection/)
+  assert.doesNotMatch(conflict.stderr, /Retrying/)
+  const result = runStreamClient(binary, directory, false)
   assert.match(result.stdout, /Verified stream delivery and reconnect/)
   assert.match(result.stderr, /Cannot reach the local app/)
   assert.match(result.stderr, /Access ended/)

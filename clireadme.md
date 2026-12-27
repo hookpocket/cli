@@ -39,7 +39,7 @@ The verifier installs the archive outside this repository. It also installs it g
 
 ### Check the deployed app
 
-1. Sign in at https://hookpocket.com. Create a test inbox. Open Settings → Local forwarding and create a CLI token. Select it as the destination.
+1. Sign in at https://hookpocket.com. Create a test inbox. Open Account → CLI tokens and create a token.
 2. Start your test HTTP handler. Use the URL it actually listens on. Replace INBOX_ID with the ID from the CLI. The public receiving key is different.
 3. Run these commands. Paste the token only when login asks for it.
 
@@ -50,7 +50,7 @@ hookpocket connect --inbox INBOX_ID --to LOCAL_SERVER_WEBHOOK_ENDPOINT
 ```
 
 4. From another terminal send the harmless example in Docs to this inbox. Check both the local app and delivery result. Briefly disconnect and reconnect the network. Send another event after the CLI reconnects. Check that a stopped handler reports a local error.
-5. Revoke the test token in Settings. Check the CLI stops or denies reconnection. Run `hookpocket logout` to remove the local copy. Logout alone does not revoke a token on the server.
+5. Revoke the test token in Account. Check the CLI stops or denies reconnection. Run `hookpocket logout` to remove the local copy. Logout alone does not revoke a token on the server.
 
 The default API is https://hookpocket.com. Developers can use `export HOOKPOCKET_API=http://localhost:8787` and restore the default with `unset HOOKPOCKET_API`. In PowerShell use `$env:HOOKPOCKET_API = 'http://localhost:8787'` and `Remove-Item Env:HOOKPOCKET_API`. Saved logins are separate per origin. An explicit HOOKPOCKET_TOKEN overrides the saved login. Unset it before testing another server.
 

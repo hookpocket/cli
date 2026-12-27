@@ -70,7 +70,7 @@ export async function readToken(api: URL, command: { name: string; fromPipe?: bo
       ? await (command.fromPipe ? readPipe() : promptForToken())
       : await savedToken(api)
   if (!/^[!-~]{1,128}$/.test(value))
-    throw new CliError('Invalid CLI token. Copy it from Settings.')
+    throw new CliError('Invalid CLI token. Copy it from Account → CLI tokens.')
   return value
 }
 
