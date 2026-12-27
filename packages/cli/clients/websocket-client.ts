@@ -4,6 +4,17 @@ import WebSocket from 'ws'
 import { frame } from '../../protocol/messages/delivery.ts'
 import { deliveryHandler } from '../services/delivery-service.ts'
 
+export function connectionError(status: number) {
+  if (status === 409)
+    return 'This inbox already has an active CLI connection. Press Ctrl+C in the other terminal before connecting again.'
+  if (status === 403)
+    return 'Check your plan, active inbox and account connection limit. Disconnect another CLI if needed.'
+  if (status === 401) return 'Your token is invalid or expired. Run hookpocket login again.'
+  if (status === 404) return 'Inbox not found. Run hookpocket inboxes to check the ID.'
+  if (status === 426) return 'Upgrade the CLI.'
+  return 'Check your token and inbox ID.'
+}
+
 export function connectInbox(api: URL, token: string, inbox: string, base: URL) {
   const headers = { Authorization: 'Bearer ' + token }
   const listen = deliveryHandler(base, inbox)
@@ -35,7 +46,7 @@ export function connectInbox(api: URL, token: string, inbox: string, base: URL) 
         alive = false
         if (socket.readyState === WebSocket.OPEN) socket.ping()
       }, transport.cliPingMs)
-      console.log('Connected')
+      console.log('Connected to inbox ' + inbox + '. Waiting for webhooks.')
     })
     socket.on('unexpected-response', (_, response) => {
       if (response.statusCode === 429) {
@@ -43,11 +54,7 @@ export function connectInbox(api: URL, token: string, inbox: string, base: URL) 
         if (Number.isFinite(seconds)) retryAfterMs = Math.min(day, seconds * 1000)
       }
       if ([400, 401, 403, 404, 409, 426].includes(response.statusCode!)) {
-        console.error(
-          response.statusCode === 426
-            ? 'Upgrade the CLI.'
-            : 'Check your token, inbox and connection limit.',
-        )
+        console.error(connectionError(response.statusCode!))
         stop = true
         process.exitCode = 1
       }

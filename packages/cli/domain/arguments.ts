@@ -4,7 +4,7 @@ import { parseDestination } from './destination.ts'
 
 export const help = `HookPocket — forward webhooks to a local app
 
-  hookpocket login                    Save a CLI token from Settings
+  hookpocket login                    Save a CLI token from Account → CLI tokens
   hookpocket inboxes                  List your inboxes
   hookpocket connect --inbox ID --to URL
   hookpocket logout                   Remove this server's saved token
