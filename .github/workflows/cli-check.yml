@@ -26,6 +26,7 @@ jobs:
           retention-days: 7
           overwrite: true
   install:
+    name: install (${{ matrix.os }}, ${{ matrix.node }})
     needs: archive
     timeout-minutes: 10
     strategy:
@@ -38,7 +39,7 @@ jobs:
             node: '22.14.0'
           - os: ubuntu-latest
             node: '26'
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && github.run_attempt == '1' && 'macos-26-intel' || matrix.os }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
