@@ -26,6 +26,8 @@ export function releaseTarget(manifest, env) {
   return { name, version, tag: version.includes('-') ? 'next' : 'latest' }
 }
 
+export class PendingPublication extends Error {}
+
 export async function verifyRegistry(target, mode, integrity, request = fetch) {
   const { name, version, tag } = target
   const response = await request('https://registry.npmjs.org/' + name.replace('/', '%2f'), {
@@ -34,18 +36,21 @@ export async function verifyRegistry(target, mode, integrity, request = fetch) {
     signal: AbortSignal.timeout(15000),
   })
   if (response.status === 404 && mode === 'bootstrap') return
+  if (mode === 'finish' && [404, 429, 500, 502, 503, 504].includes(response.status))
+    throw new PendingPublication('npm registry returned HTTP ' + response.status)
   assert(response.ok, 'Cannot verify npm package. Check the registry and release mode.')
   const info = await response.json()
   assert.equal(info.name, name)
   assert(info.versions && info['dist-tags'], 'Missing npm metadata')
   const existing = info.versions[version]
   if (mode === 'finish') {
-    assert.equal(
-      existing?.dist.integrity,
-      integrity,
-      'Published archive differs or approval is pending',
-    )
-    assert.equal(info['dist-tags'][tag], version, 'Check the published distribution tag')
+    if (!existing?.dist?.integrity)
+      throw new PendingPublication(
+        'npm has not returned a checksum for ' + name + '@' + version,
+      )
+    assert.equal(existing.dist.integrity, integrity, 'Published archive checksum mismatch')
+    if (info['dist-tags'][tag] !== version)
+      throw new PendingPublication('npm tag ' + tag + ' does not yet point to ' + version)
     return
   }
   assert.equal(

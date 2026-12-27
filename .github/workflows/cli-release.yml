@@ -138,16 +138,13 @@ jobs:
           TAG: ${{ needs.verify.outputs.tag }}
           PACKAGE: ${{ vars.NPM_PACKAGE }}
           INTEGRITY: ${{ needs.verify.outputs.integrity }}
+        timeout-minutes: 10
         run: |
-          for attempt in {1..6}; do
-            if node --input-type=module -e "
-              import { verifyRegistry } from './scripts/npm/release-policy.mjs'
-              const { PACKAGE: name, VERSION: version, TAG: tag, INTEGRITY } = process.env
-              await verifyRegistry({ name, version, tag }, 'finish', INTEGRITY)
-            "; then exit 0; fi
-            sleep 10
-          done
-          exit 1
+          node --input-type=module <<'NODE'
+          import { waitForPublication } from './scripts/npm/wait-for-publication.mjs'
+          const { PACKAGE: name, VERSION: version, TAG: tag, INTEGRITY } = process.env
+          await waitForPublication({ name, version, tag }, INTEGRITY)
+          NODE
       - name: Link the published archive to its source
         env:
           GH_TOKEN: ${{ github.token }}
